@@ -18,40 +18,32 @@
 
 [![Get help on Slack](http://img.shields.io/badge/slack-nf--core%20%23clipseq-4A154B?labelColor=000000&logo=slack)](https://nfcore.slack.com/channels/clipseq)[![Follow on Twitter](http://img.shields.io/badge/twitter-%40nf__core-1DA1F2?labelColor=000000&logo=twitter)](https://twitter.com/nf_core)[![Follow on Mastodon](https://img.shields.io/badge/mastodon-nf__core-6364ff?labelColor=FFFFFF&logo=mastodon)](https://mstdn.science/@nf_core)[![Watch on YouTube](http://img.shields.io/badge/youtube-nf--core-FF0000?labelColor=000000&logo=youtube)](https://www.youtube.com/c/nf-core)
 
-![Pipeline diagram](assets/tube_map_pipeline_schematic_nfcore_clipseq_v2.png)
 
 ## Introduction
 
-**nf-core/clipseq** is a bioinformatics pipeline that ...
+**nf-core/clipseq** is a bioinformatics pipeline used to analyse cross-linking immunoprecipitation (CLIP) sequencing data. It requires a samplesheet with FASTQ files as input, and performs trimming, QC, deduplication, genome mapping, cross-link identification, peak-calling, consensus peak detection and motif analysis as standard.
 
-<!-- TODO nf-core:
-   Complete this sentence with a 2-3 sentence summary of what types of data the pipeline ingests, a brief overview of the
-   major pipeline sections and the types of output it produces. You're giving an overview to someone new
-   to nf-core here, in 15-20 seconds. For an example, see https://github.com/nf-core/rnaseq/blob/master/README.md#introduction
--->
-
-<!-- TODO nf-core: Include a figure that guides the user through the major workflow steps. Many nf-core
-     workflows use the "tube map" design for that. See https://nf-co.re/docs/contributing/design_guidelines#examples for examples.   -->
-<!-- TODO nf-core: Fill in short bullet-pointed list of the default steps in the pipeline -->
+![Pipeline diagram](assets/tube_map_pipeline_schematic_nfcore_clipseq_v2.png)
 
 By default, the pipeline currently performs the following:
 
 1. Adapter and quality trimming (`TrimGalore!`)
-2. Pre-mapping to e.g. rRNA and tRNA sequences (`Bowtie`)
+2. Pre-mapping to e.g. rRNA sequences (`Bowtie`)
 3. Genome mapping (`STAR`)
 4. UMI-based deduplication (`UMI-tools`)
 5. Crosslink identification (`BEDTools`)
-6. Bedgraph coverage track generation (`BEDTools`)
-7. Crosslink summaries over RNA types (`iCount Summary`)
-8. Crosslink metagene profiles (`iCount Metagene`)
-9. Peak calling (multiple options):
+6. (OPTIONAL) Repetitive RNA quantification (`Telescope`, `TEtranscripts`, `Python`)
+7. Bedgraph coverage track generation (`BEDTools`)
+8. Crosslink summaries over RNA types (`iCount Summary`)
+9. Crosslink metagene profiles (`iCount Metagene`)
+10. Peak calling (multiple options):
    - `iCount`
    - `Paraclu`
    - `PureCLIP`
    - `Clippy`
-10. Consensus peak output, ie. grouping all crosslinks, calling peaks and reporting a table with individual sample counts over consensus peaks. Useful as an input for differential binding analyses.
-11. Motif detection (`PEKA`)
-12. Overall pipeline run and QC summaries and peak calling comparisons (`MultiQC`)
+11. Consensus peak output, ie. grouping all crosslinks, calling peaks and reporting a table with individual sample counts over consensus peaks. Useful as an input for differential binding analyses.
+12. Motif detection (`PEKA`)
+13. Overall pipeline run and QC summaries and peak calling comparisons (`MultiQC`)
 
 ## Usage
 
@@ -91,6 +83,27 @@ nextflow run nf-core/clipseq \
 > see [docs](https://nf-co.re/usage/configuration#custom-configuration-files).
 
 For more details, please refer to the [usage documentation](https://nf-co.re/clipseq/usage) and the [parameter documentation](https://nf-co.re/clipseq/parameters).
+
+### Repetitive RNA quantification
+
+Repetitive RNA quantification in the pipeline is done in 3 ways, all of which assign a given multi-mapping read to a given category of repetitive RNA:
+1. TEtranscripts (transposable elements only, subfamily level)
+2. Telescope (transposable elements and other kinds of ncRNA which have a gtf repeatmasker annotation)
+3. Custom "binning" method (transposable elements and other kinds of ncRNA which have a gtf repeatmasker annotation), wherein if a multi-mapping reads aligns to one category of repetitive RNA (i.e. an Alu) in all its potential alignments, it is assigned to that category. If it aligns to >1 category (i.e. an Alu and a LINE), it is discarded.
+
+To run repetitive RNA quantification in the pipeline, use the parameter ```--run_te```.
+
+If doing this, it is essential to supply a transposable element annotation file via ```--rpt_annotation_gtf```.
+
+!!!!NTS check required format here!!!!
+
+**Binning parameters**
+```
+--col : tells the software which column of the annotation file to use to aggregate the reads with, usually column 9 in a GTF
+--classifiers: which classifiers to use to aggregate reads, allows you to control the specificity of re-assignment (e.g. family_ID, class_ID)
+--strand : this script uses a bedtools intersect with the GTF file, so it tells bedtools which strandedness argument to use, default is "".
+```
+
 
 ## Pipeline output
 

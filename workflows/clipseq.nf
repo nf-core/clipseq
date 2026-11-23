@@ -542,10 +542,15 @@ workflow CLIPSEQ {
             )
         }
 
-        ch_tetranscripts_gtf = ch_rpt_annotation_gtf
-
         // TEtranscripts requires split between control and treatment bams
 
+        if(params.tetranscripts_gtf == null){
+            ch_tetranscripts_gtf = ch_rpt_annotation_gtf
+        }
+
+        if(params.tetranscripts_gtf != null){
+            ch_tetranscripts_gtf = channel.value([[id: 'te_annotations'], file(params.tetranscripts_gtf, checkIfExists: true)])
+        }
 
         if(params.tetranscripts_conditions != null){
             ch_control_bams = SORT_INIT_ALIGNED_XLINKS.out.bam
