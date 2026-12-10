@@ -214,7 +214,7 @@
                     "type": "string",
                     "description": "Path to the repeat annotation GTF for transposable element quantification."
                 },
-                "tetranscripts_params": {
+                "": {
                     "type": "string",
                     "description": "Additional command-line arguments for TEtranscripts."
                 },
