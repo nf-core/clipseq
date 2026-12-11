@@ -293,7 +293,7 @@ workflow CLIPSEQ {
     //
     // SUBWORKFLOW: Extract UMI, trim and run before and after fastqc
     //
-    if(params.source == "fastq" & params.run_preprocessing) {
+    if(params.source == "fastq" && params.run_preprocessing) {
         FASTQ_FASTQC_UMITOOLS_TRIMGALORE (
             ch_fastq,
             params.skip_fastqc,
@@ -311,7 +311,7 @@ workflow CLIPSEQ {
     //
     // SUBWORKFLOW: Align reads to rDNA and primary genomes
     //
-    if(params.source == "fastq" & params.run_alignment) {
+    if(params.source == "fastq" && params.run_alignment) {
 
         ch_fastq
             .view { v -> "ALIGN FASTQ: $v" }
@@ -379,7 +379,7 @@ workflow CLIPSEQ {
     ch_umi_log = []
 
     // DEDUPLICATION //
-    if(params.source == "fastq" & params.run_dedup) {
+    if(params.source == "fastq" && params.run_dedup) {
         // PREPARE CHANNELS
         ch_genome_unique_bam_bai = ch_genome_unique_bam
             .map { row -> [row[0].id, row ].flatten()}

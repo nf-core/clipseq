@@ -24,7 +24,7 @@ workflow TRANSCRIPTOME_PROCESSING {
 
     main:
     ch_versions = channel.empty()
-    if(params.source == "fastq" & params.run_filtering) {
+    if(params.source == "fastq" && params.run_filtering) {
         //
         // CHANNEL: Combine bam and bai files on id
         //
@@ -56,7 +56,7 @@ workflow TRANSCRIPTOME_PROCESSING {
 
     // UMI DEDUPLICATION
     ch_trans_umi_log  = channel.empty()
-    if(params.source == "fastq" & params.run_dedup) {
+    if(params.source == "fastq" && params.run_dedup) {
         ch_transcript_bam_bai = ch_transcript_bam
         .map { row -> [row[0].id, row ].flatten()}
         .join ( ch_transcript_bai.map { row -> [row[0].id, row ].flatten()} )
