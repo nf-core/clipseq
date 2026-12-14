@@ -112,16 +112,22 @@ include { FASTQ_FASTQC_UMITOOLS_TRIMGALORE                          } from '../s
 */
 
 workflow CLIPSEQ {
+    take:
+    references // map: reference file paths (fasta, gtf, indexes, annotations)
+    stages     // map: Boolean run_*/skip_* stage flags and feature switches
+    options    // map: input samplesheet, source and analysis options
+    reporting  // map: outdir, MultiQC and completion notification options
 
+    main:
     // Validate inputs
     def summary_params = paramsSummaryMap(workflow)
 
     // Check manditory input parameters to see if the files exist if they have been specified
     def check_param_list = [
-        input: params.input,
-        fasta: params.fasta,
-        rDNA_fasta: params.rDNA_fasta,
-        gtf: params.gtf
+        input: options.input,
+        fasta: references.fasta,
+        rDNA_fasta: references.rDNA_fasta,
+        gtf: references.gtf
     ]
     check_param_list.each { key, value ->
         if (!value) {
@@ -132,29 +138,29 @@ workflow CLIPSEQ {
 
     // Check non-mandatory input parameters to see if the files exist if they have been specified
     def checkPathParamList = [
-        params.multiqc_config,
-        params.fasta_fai,
-        params.rDNA_fasta_fai,
-        params.genome_index,
-        params.rDNA_genome_index,
-        params.genome_chrom_sizes,
-        params.rDNA_chrom_sizes,
-        params.representative_transcript,
-        params.representative_transcript_fai,
-        params.representative_transcript_gtf,
-        params.filtered_gtf,
-        params.seg_gtf,
-        params.regions_gtf,
-        params.regions_filt_gtf,
-        params.regions_resolved_gtf
+        reporting.multiqc_config,
+        references.fasta_fai,
+        references.rDNA_fasta_fai,
+        references.genome_index,
+        references.rDNA_genome_index,
+        references.genome_chrom_sizes,
+        references.rDNA_chrom_sizes,
+        references.representative_transcript,
+        references.representative_transcript_fai,
+        references.representative_transcript_gtf,
+        references.filtered_gtf,
+        references.seg_gtf,
+        references.regions_gtf,
+        references.regions_filt_gtf,
+        references.regions_resolved_gtf
     ]
     checkPathParamList.each { path_param -> if (path_param) { file(path_param, checkIfExists: true) } }
 
     // Define peak callers and check in list
     def caller_list = [ 'icount', 'paraclu', 'pureclip', 'clippy']
-    def callers = params.peakcaller ? params.peakcaller.split(',').collect{ c -> c.trim().toLowerCase() } : []
+    def callers = options.peakcaller ? options.peakcaller.split(',').collect{ c -> c.trim().toLowerCase() } : []
     if ((caller_list + callers).unique().size() != caller_list.size()) {
-        error "Invalid variant caller option: ${params.peakcaller}. Valid options: ${caller_list.join(', ')}"
+        error "Invalid variant caller option: ${options.peakcaller}. Valid options: ${caller_list.join(', ')}"
     }
 
     // Creating a channel of callers to pass to CLIPQC later
@@ -170,9 +176,9 @@ workflow CLIPSEQ {
 
     // MultiQC config files
     def ch_multiqc_config                     = channel.fromPath("$projectDir/assets/multiqc_config.yml", checkIfExists: true)
-    def ch_multiqc_custom_config              = params.multiqc_config ? channel.fromPath( params.multiqc_config, checkIfExists: true ) : channel.empty()
-    def ch_multiqc_logo                       = params.multiqc_logo   ? channel.fromPath( params.multiqc_logo, checkIfExists: true ) : channel.empty()
-    def ch_multiqc_custom_methods_description = params.multiqc_methods_description ? file(params.multiqc_methods_description, checkIfExists: true) : file("$projectDir/assets/methods_description_template.yml", checkIfExists: true)
+    def ch_multiqc_custom_config              = reporting.multiqc_config ? channel.fromPath( reporting.multiqc_config, checkIfExists: true ) : channel.empty()
+    def ch_multiqc_logo                       = reporting.multiqc_logo   ? channel.fromPath( reporting.multiqc_logo, checkIfExists: true ) : channel.empty()
+    def ch_multiqc_custom_methods_description = reporting.multiqc_methods_description ? file(reporting.multiqc_methods_description, checkIfExists: true) : file("$projectDir/assets/methods_description_template.yml", checkIfExists: true)
 
     // Info required for completion email and summary
     def multiqc_report = channel.empty()
@@ -181,10 +187,10 @@ workflow CLIPSEQ {
     ch_versions = channel.empty()
 
     // Prepare mandatory params
-    ch_input       = file(params.input)
-    ch_fasta       = file(params.fasta)
-    ch_rDNA_fasta = file(params.rDNA_fasta)
-    ch_gtf         = file(params.gtf)
+    ch_input       = file(options.input)
+    ch_fasta       = file(references.fasta)
+    ch_rDNA_fasta = file(references.rDNA_fasta)
+    ch_gtf         = file(references.gtf)
 
     // Prepare non-mandatory params
     ch_fasta_fai                         = []
@@ -201,25 +207,25 @@ workflow CLIPSEQ {
     ch_regions_gtf                       = []
     ch_regions_filt_gtf                  = []
     ch_regions_resolved_gtf              = []
-    if(params.fasta_fai) { ch_fasta_fai = file(params.fasta_fai) }
-    if(params.rDNA_fasta_fai) { ch_rDNA_fasta_fai = file(params.rDNA_fasta_fai) }
-    if(params.genome_index) { ch_genome_index = file(params.genome_index) }
-    if(params.rDNA_genome_index) { ch_rDNA_genome_index = file(params.rDNA_genome_index) }
-    if(params.genome_chrom_sizes) { ch_genome_chrom_sizes = file(params.genome_chrom_sizes) }
-    if(params.rDNA_chrom_sizes) { ch_rDNA_chrom_sizes = file(params.rDNA_chrom_sizes) }
-    if(params.representative_transcript) { ch_representative_transcript = file(params.representative_transcript) }
-    if(params.representative_transcript_fai) { ch_representative_transcript_fai = file(params.representative_transcript_fai) }
-    if(params.representative_transcript_gtf) { ch_representative_transcript_gtf = file(params.representative_transcript_gtf) }
-    if(params.filtered_gtf) { ch_filtered_gtf = file(params.filtered_gtf) }
-    if(params.seg_gtf) { ch_seg_gtf = file(params.seg_gtf) }
-    if(params.regions_gtf) { ch_regions_gtf = file(params.regions_gtf) }
-    if(params.regions_filt_gtf) { ch_regions_filt_gtf = file(params.regions_filt_gtf) }
-    if(params.regions_resolved_gtf) { ch_regions_resolved_gtf = file(params.regions_resolved_gtf) }
+    if(references.fasta_fai) { ch_fasta_fai = file(references.fasta_fai) }
+    if(references.rDNA_fasta_fai) { ch_rDNA_fasta_fai = file(references.rDNA_fasta_fai) }
+    if(references.genome_index) { ch_genome_index = file(references.genome_index) }
+    if(references.rDNA_genome_index) { ch_rDNA_genome_index = file(references.rDNA_genome_index) }
+    if(references.genome_chrom_sizes) { ch_genome_chrom_sizes = file(references.genome_chrom_sizes) }
+    if(references.rDNA_chrom_sizes) { ch_rDNA_chrom_sizes = file(references.rDNA_chrom_sizes) }
+    if(references.representative_transcript) { ch_representative_transcript = file(references.representative_transcript) }
+    if(references.representative_transcript_fai) { ch_representative_transcript_fai = file(references.representative_transcript_fai) }
+    if(references.representative_transcript_gtf) { ch_representative_transcript_gtf = file(references.representative_transcript_gtf) }
+    if(references.filtered_gtf) { ch_filtered_gtf = file(references.filtered_gtf) }
+    if(references.seg_gtf) { ch_seg_gtf = file(references.seg_gtf) }
+    if(references.regions_gtf) { ch_regions_gtf = file(references.regions_gtf) }
+    if(references.regions_filt_gtf) { ch_regions_filt_gtf = file(references.regions_filt_gtf) }
+    if(references.regions_resolved_gtf) { ch_regions_resolved_gtf = file(references.regions_resolved_gtf) }
 
     //
     // SUBWORKFLOW: Uncompress and prepare reference genome files
     //
-    if(params.run_genome_prep) {
+    if(stages.run_genome_prep) {
         PREPARE_GENOME (
             ch_fasta,
             ch_fasta_fai,
@@ -238,8 +244,8 @@ workflow CLIPSEQ {
             ch_regions_gtf,
             ch_regions_filt_gtf,
             ch_regions_resolved_gtf,
-            params.skip_filter_gtf,
-            params.skip_transcriptome
+            stages.skip_filter_gtf,
+            stages.skip_transcriptome
         )
         ch_versions                          = ch_versions.mix(PREPARE_GENOME.out.versions)
         ch_fasta                             = PREPARE_GENOME.out.fasta.collect()
@@ -272,10 +278,10 @@ workflow CLIPSEQ {
     // SUBWORKFLOW: Read in samplesheet, validate, stage input files and merge replicates
     //
     ch_fastq = channel.empty()
-    if(params.run_input_check) {
+    if(stages.run_input_check) {
         INPUT_CHECK (
             ch_input,
-            params.source
+            options.source
         )
         ch_versions = ch_versions.mix(INPUT_CHECK.out.versions)
         ch_fastq    = INPUT_CHECK.out.reads
@@ -283,7 +289,7 @@ workflow CLIPSEQ {
 
     //EXAMPLE CHANNEL STRUCT: [[sample_name:h3k27me3_R1, group_name:h3k27me3, input_name:input, single_end:true, fastq:dsgsgh.fq.gz], [FASTQ]]
     // ch_fastq | view
-    if(params.encode_eclip){
+    if(stages.encode_eclip){
         ENCODE_MOVEUMI (
             ch_fastq
         )
@@ -293,15 +299,15 @@ workflow CLIPSEQ {
     //
     // SUBWORKFLOW: Extract UMI, trim and run before and after fastqc
     //
-    if(params.source == "fastq" && params.run_preprocessing) {
+    if(options.source == "fastq" && stages.run_preprocessing) {
         FASTQ_FASTQC_UMITOOLS_TRIMGALORE (
             ch_fastq,
-            params.skip_fastqc,
+            stages.skip_fastqc,
             true,
-            params.skip_umi_extract,
-            params.skip_trimming,
-            params.umi_discard_read,
-            params.min_trimmed_reads
+            stages.skip_umi_extract,
+            stages.skip_trimming,
+            options.umi_discard_read,
+            options.min_trimmed_reads
         )
         ch_fastq    = FASTQ_FASTQC_UMITOOLS_TRIMGALORE.out.reads
     }
@@ -311,7 +317,7 @@ workflow CLIPSEQ {
     //
     // SUBWORKFLOW: Align reads to rDNA and primary genomes
     //
-    if(params.source == "fastq" && params.run_alignment) {
+    if(options.source == "fastq" && stages.run_alignment) {
 
         ch_fastq
             .view { v -> "ALIGN FASTQ: $v" }
@@ -330,7 +336,7 @@ workflow CLIPSEQ {
             ch_genome_index,
             ch_gtf,
             ch_fasta,
-            params.skip_transcriptome
+            stages.skip_transcriptome
         )
         ch_versions                = ch_versions.mix(RNA_ALIGN.out.versions)
         ch_rDNA_bam               = RNA_ALIGN.out.rDNA_bam
@@ -347,8 +353,8 @@ workflow CLIPSEQ {
         ch_transcript_unique_bai   = RNA_ALIGN.out.transcript_unique_bai
     }
 
-    ch_paraclu_mincluster = channel.value(params.paraclu_minValue)
-    if(!params.skip_transcriptome) {
+    ch_paraclu_mincluster = channel.value(options.paraclu_minValue)
+    if(!stages.skip_transcriptome) {
         TRANSCRIPTOME_PROCESSING(
             ch_transcript_unique_bam,
             ch_transcript_unique_bai,
@@ -356,7 +362,12 @@ workflow CLIPSEQ {
             ch_representative_transcript_gtf,
             ch_representative_transcript_fai,
             callers,
-            ch_paraclu_mincluster
+            ch_paraclu_mincluster,
+            options.source,
+            stages.run_filtering,
+            stages.run_dedup,
+            stages.run_crosslinking,
+            stages.run_peakcalling
         )
         ch_versions                      = ch_versions.mix(TRANSCRIPTOME_PROCESSING.out.versions)
         ch_transcript_bam                = TRANSCRIPTOME_PROCESSING.out.transcript_dedupe_bam
@@ -379,7 +390,7 @@ workflow CLIPSEQ {
     ch_umi_log = []
 
     // DEDUPLICATION //
-    if(params.source == "fastq" && params.run_dedup) {
+    if(options.source == "fastq" && stages.run_dedup) {
         // PREPARE CHANNELS
         ch_genome_unique_bam_bai = ch_genome_unique_bam
             .map { row -> [row[0].id, row ].flatten()}
@@ -459,19 +470,19 @@ workflow CLIPSEQ {
 
     // TE quantifcation insert //
 
-    if(!params.run_te){
+    if(!stages.run_te){
 
         ch_combine_bins = channel.empty()
     }
 
-    if(params.run_te) {
+    if(stages.run_te) {
 
         // repeats gtf required for te reassignment
-        if (!params.rpt_annotation_gtf) {
+        if (!references.rpt_annotation_gtf) {
             error "ERROR: --rpt_annotation_gtf is required when --run_te is specified"
         }
 
-        ch_rpt_annotation_gtf = channel.value([[id: 'te_annotations'], file(params.rpt_annotation_gtf, checkIfExists: true)])
+        ch_rpt_annotation_gtf = channel.value([[id: 'te_annotations'], file(references.rpt_annotation_gtf, checkIfExists: true)])
 
         // 2: Binning to assign to TEs/ncRNA/tRNA
 
@@ -525,7 +536,7 @@ workflow CLIPSEQ {
 
         // tRNA summary insert //
 
-        if(params.run_tRNA_summary) {
+        if(stages.run_tRNA_summary) {
 
             ch_for_intersection = SORT_INIT_ALIGNED_XLINKS.out.bam
                 .combine(ch_rpt_annotation_gtf.map { _meta_gtf, gtf -> gtf })
@@ -544,29 +555,29 @@ workflow CLIPSEQ {
 
         // TEtranscripts requires split between control and treatment bams
 
-        if(params.tetranscripts_gtf == null){
+        if(references.tetranscripts_gtf == null){
             ch_tetranscripts_gtf = ch_rpt_annotation_gtf
         }
 
-        if(params.tetranscripts_gtf != null){
-            ch_tetranscripts_gtf = channel.value([[id: 'te_annotations'], file(params.tetranscripts_gtf, checkIfExists: true)])
+        if(references.tetranscripts_gtf != null){
+            ch_tetranscripts_gtf = channel.value([[id: 'te_annotations'], file(references.tetranscripts_gtf, checkIfExists: true)])
         }
 
-        if(params.tetranscripts_conditions != null){
+        if(options.tetranscripts_conditions != null){
             ch_control_bams = SORT_INIT_ALIGNED_XLINKS.out.bam
-                .filter{ meta, _bam -> !meta.id.contains(params.tetranscripts_conditions.toString()) }
+                .filter{ meta, _bam -> !meta.id.contains(options.tetranscripts_conditions.toString()) }
                 .map { _meta, bam -> bam }
                 .toSortedList{ bam -> bam.name }
                 .map { bams -> [[id: 'control_samples'], bams] }
 
             ch_tx_bams = SORT_INIT_ALIGNED_XLINKS.out.bam
-                .filter{ meta, _bam -> meta.id.contains(params.tetranscripts_conditions.toString()) }
+                .filter{ meta, _bam -> meta.id.contains(options.tetranscripts_conditions.toString()) }
                 .map { _meta, bam -> bam }
                 .toSortedList{ bam -> bam.name }
                 .map { bams -> [[id: 'tx_samples'], bams] }
         }
 
-        if(params.tetranscripts_conditions == null){
+        if(options.tetranscripts_conditions == null){
             ch_sorted = SORT_INIT_ALIGNED_XLINKS.out.bam
                 .map { _meta, bam -> bam }
                 .toSortedList{ bam -> bam.name }
@@ -642,7 +653,7 @@ workflow CLIPSEQ {
     // RESOLVE GROUPS AND GET CROSSLINKS: At this point, if groups have been specified, then we need to merge corresponding BAM files
     //
     // ch_genome_bam.view { item -> println("Pre-branch: $item") }
-    if(params.run_crosslinking) {
+    if(stages.run_crosslinking) {
         GENOME_RESOLVE_GROUPS_AND_CROSSLINKS(
             ch_genome_unique_final_bam ,
             ch_genome_unique_final_bai ,
@@ -672,7 +683,7 @@ workflow CLIPSEQ {
 
         // rDNA SUMMARY OUTPUT
 
-        if(params.run_rDNA_summary) {
+        if(stages.run_rDNA_summary) {
             rDNA_SUMMARY(
                 rDNA_RESOLVE_GROUPS_AND_CROSSLINKS.out.ncRNA_CPMnorm_bedgraph
                 .map{ _meta, file -> file }
@@ -681,8 +692,8 @@ workflow CLIPSEQ {
         }
 
         // If filtering of GTF by transcripts is enabled, use the filtered GTF and its resolved regions, if not use those made by iCount-Mini
-        ch_regions_used = params.skip_filter_gtf ? ch_regions_gtf : ch_regions_resolved_gtf
-        ch_gtf_used = params.skip_filter_gtf ? ch_gtf : ch_filtered_gtf
+        ch_regions_used = stages.skip_filter_gtf ? ch_regions_gtf : ch_regions_resolved_gtf
+        ch_gtf_used = stages.skip_filter_gtf ? ch_gtf : ch_filtered_gtf
 
         ICOUNTMINI_SUMMARY (
             ch_genome_crosslink_group_resolved_bed,
@@ -719,7 +730,7 @@ workflow CLIPSEQ {
             ch_regions_used.map{ _meta, file -> file }
         )
 
-        if(params.consensus_peak){
+        if(stages.consensus_peak){
             // Merge all xls into one file
             // want to use indivdual crosslinking files
             ch_all_crosslinks = ch_genome_crosslink_INDIVIDUAL_HASGROUP_bed.mix(ch_genome_crosslink_INDIVIDUAL_bed)
@@ -776,11 +787,11 @@ workflow CLIPSEQ {
 
 
     // Create empty channel for DESEQ2_QC and PEKA_MQC_PLOTS for conditional use
-    // initialise before the if(params.run_peakcalling) block
+    // initialise before the if(stages.run_peakcalling) block
     ch_deseq2_qc_plots = channel.empty()
     ch_peka_mqc_plots = channel.empty()
 
-    if(params.run_peakcalling) {
+    if(stages.run_peakcalling) {
 
         if('clippy' in callers) {
 
@@ -791,7 +802,7 @@ workflow CLIPSEQ {
             )
             ch_clippy_genome_peaks  = CLIPPY_GENOME.out.peaks
 
-            if(params.consensus_peak){
+            if(stages.consensus_peak){
                 CLIPPY_GENOME_CONSENSUS (
                     ch_consensus_crosslinks_final_bed,
                     ch_gtf_used.map{ _meta, file -> file },
@@ -807,13 +818,13 @@ workflow CLIPSEQ {
                     "Clippy_Consensus_AllCounts.tsv",
                     ch_multiqc_merged_replicate_deseq2_pca_header,
                     ch_multiqc_merged_replicate_deseq2_clustering_header,
-                    params.skip_deseq2_qc
+                    stages.skip_deseq2_qc
                 )
                 ch_versions = ch_versions.mix(CLIPPY_CONSENSUS_PEAK_TABLE.out.versions)
                 ch_deseq2_qc_plots = ch_deseq2_qc_plots.mix(CLIPPY_CONSENSUS_PEAK_TABLE.out.deseq2_qc_plots)
             }
 
-            if(params.run_peka) {
+            if(stages.run_peka) {
                 PEKA_CLIPPY (
                     ch_clippy_genome_peaks,
                     ch_genome_crosslink_group_resolved_bed,
@@ -860,7 +871,7 @@ workflow CLIPSEQ {
 
             ch_icountmini_peaks              = GUNZIP_ICOUNTMINI_PEAKS.out.gunzip
 
-            if(params.consensus_peak){
+            if(stages.consensus_peak){
                 CONSENSUS_ICOUNTMINI_SIGXLS (
                     ch_consensus_crosslinks_final_bed,
                     ch_seg_gtf.map{ _meta, file -> file }
@@ -890,12 +901,12 @@ workflow CLIPSEQ {
                     "iCount-Mini_Consensus_AllCounts.tsv",
                     ch_multiqc_merged_replicate_deseq2_pca_header,
                     ch_multiqc_merged_replicate_deseq2_clustering_header,
-                    params.skip_deseq2_qc
+                    stages.skip_deseq2_qc
                 )
                 ch_versions = ch_versions.mix(ICOUNT_CONSENSUS_PEAK_TABLE.out.versions)
             }
 
-            if(params.run_peka) {
+            if(stages.run_peka) {
                 PEKA_ICOUNT (
                     ch_icountmini_peaks,
                     ch_genome_crosslink_group_resolved_bed,
@@ -918,7 +929,7 @@ workflow CLIPSEQ {
 
             ch_paraclu_genome_peaks          = PARACLU_GENOME.out.bed
 
-            if(params.consensus_peak){
+            if(stages.consensus_peak){
                 PARACLU_GENOME_CONSENSUS (
                     ch_consensus_crosslinks_final_bed,
                     ch_paraclu_mincluster
@@ -933,13 +944,13 @@ workflow CLIPSEQ {
                     "Paraclu_Consensus_AllCounts.tsv",
                     ch_multiqc_merged_replicate_deseq2_pca_header,
                     ch_multiqc_merged_replicate_deseq2_clustering_header,
-                    params.skip_deseq2_qc
+                    stages.skip_deseq2_qc
                 )
                 ch_versions = ch_versions.mix(PARACLU_CONSENSUS_PEAK_TABLE.out.versions)
                 ch_deseq2_qc_plots = ch_deseq2_qc_plots.mix(PARACLU_CONSENSUS_PEAK_TABLE.out.deseq2_qc_plots)
             }
 
-            if(params.run_peka) {
+            if(stages.run_peka) {
                 PEKA_PARACLU (
                     ch_paraclu_genome_peaks,
                     ch_genome_crosslink_group_resolved_bed,
@@ -1019,7 +1030,7 @@ workflow CLIPSEQ {
             ch_pureclip_genome_crosslinks      = PURECLIP_WITH_CONTROL.out.crosslinks.mix(PURECLIP_NO_CONTROL.out.crosslinks)
             ch_pureclip_genome_peaks           = PURECLIP_WITH_CONTROL.out.peaks.mix(PURECLIP_NO_CONTROL.out.peaks)
 
-            if(params.run_peka) {
+            if(stages.run_peka) {
                 // Need to make sure crosslinks and peaks are matched up correctly
                 // After all the mixing
                 ch_pureclip_genome_peaks.join(ch_genome_crosslink_group_resolved_bed, by: 0)
@@ -1044,7 +1055,7 @@ workflow CLIPSEQ {
         }
     }
 
-    if(params.run_reporting) {
+    if(stages.run_reporting) {
 
        // MODULE: Run clipqc
 
@@ -1102,17 +1113,17 @@ workflow CLIPSEQ {
             .groupTuple()
             .map { name, entries -> "${name}:\n" + entries.sort().join('\n') }
             .mix(ch_versions.map { versions_file -> versions_file.text }.unique())
-            .collectFile(storeDir: "${params.outdir}/pipeline_info", name: 'software_versions_mqc.yml', sort: true, newLine: true)
+            .collectFile(storeDir: "${reporting.outdir}/pipeline_info", name: 'software_versions_mqc.yml', sort: true, newLine: true)
         ch_multiqc_files = ch_multiqc_files.mix(ch_collated_versions)
 
-        if(params.run_crosslinking) {
+        if(stages.run_crosslinking) {
             ch_multiqc_files = ch_multiqc_files.mix(ICOUNTMINI_SUMMARY_MQC.out.subtype.collect().ifEmpty([]))
             ch_multiqc_files = ch_multiqc_files.mix(ICOUNTMINI_SUMMARY_MQC.out.type.collect().ifEmpty([]))
         }
 
         ch_tmp = ch_rDNA_log.collect{ _meta, file -> file }
 
-        if (params.run_te){
+        if (stages.run_te){
         ch_multiqc_custom_config = ch_multiqc_custom_config.mix(COMBINE_BINS.out.config.ifEmpty([]))
         }
 
@@ -1131,12 +1142,12 @@ workflow CLIPSEQ {
     }
 
     PIPELINE_COMPLETION(
-        params.email,
-        params.email_on_fail,
-        params.plaintext_email,
-        params.outdir,
-        params.monochrome_logs,
-        params.hook_url,
+        reporting.email,
+        reporting.email_on_fail,
+        reporting.plaintext_email,
+        reporting.outdir,
+        reporting.monochrome_logs,
+        reporting.hook_url,
         multiqc_report
     )
 

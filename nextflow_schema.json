@@ -223,6 +223,10 @@
                     "type": "string",
                     "description": "Additional command-line arguments for TEtranscripts."
                 },
+                "tetranscripts_conditions": {
+                    "type": "string",
+                    "description": "Substring of sample IDs that marks treatment samples for TEtranscripts; other samples are used as controls."
+                },
                 "telescope_params": {
                     "type": "string",
                     "description": "Command-line arguments for Telescope assignment.",

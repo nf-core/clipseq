@@ -65,15 +65,17 @@ To get started, open the repository in [Codespaces](https://github.com/nf-core/c
 
 Use the following versions to match the repository's development and test configuration:
 
-- **Nextflow 25.10.4**: the minimum version in `nextflow.config` and the minimum tested by CI.
-- **Java 17 through 25**: the supported Java range for [Nextflow 25.10.4](https://github.com/nextflow-io/nextflow/blob/v25.10.4/docs/install.md).
+- **Nextflow 26.04.0**: the minimum version in `nextflow.config` and the minimum tested by CI.
+- **Java 17 through 26**: the supported Java range for [Nextflow 26.04.0](https://github.com/nextflow-io/nextflow/blob/v26.04.0/docs/install.md).
 - **nf-core/tools 4.2.1**: the version recorded in `.nf-core.yml` and installed by linting CI.
 - **nf-test 0.9.5**: the version used by the nf-test CI workflow.
 - **Python 3.12**: the version used by linting CI. nf-core/tools 4.2.1 supports Python >=3.10 and <4.
 
-The manifest permits newer Nextflow releases, but check parser compatibility when upgrading.
-Nextflow 26.04 and newer enable the stricter v2 parser by default; code using legacy syntax may need `NXF_SYNTAX_PARSER=v1` until migrated.
-See the [Nextflow parser-version guidance](https://training.nextflow.io/latest/info/nxf_versions/).
+The pipeline uses the strict (v2) syntax parser, which is the default from Nextflow 26.04.
+Parameter types are declared in the `params` block in `main.nf`; defaults stay in `nextflow.config`.
+When you add a parameter, add its default to `nextflow.config`, its type to `main.nf`, and its entry to `nextflow_schema.json`.
+Read parameters only in the entry workflow in `main.nf` and pass them to workflows and subworkflows as inputs.
+See the [typed parameters guidance](https://docs.seqera.io/nextflow/typed-parameters).
 
 The pipeline pins `nf-schema@2.7.3` in `nextflow.config` for parameter validation.
 That plugin requires Nextflow >=25.10.0 and Java >=17, so the versions above meet its requirements.

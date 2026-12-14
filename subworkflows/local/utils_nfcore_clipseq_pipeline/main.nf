@@ -6,13 +6,23 @@ include { paramsSummaryMap } from 'plugin/nf-schema'
 
 workflow PIPELINE_INITIALISATION {
     take:
-    nextflow_cli_args
+    version           // boolean: print the pipeline version and exit
+    validate_params   // boolean: validate parameters against the schema
+    help              // boolean|string: show help, or help for one parameter
+    help_full         // boolean: show full help
+    show_hidden       // boolean: include hidden parameters in help
+    nextflow_cli_args // list: positional command-line arguments
+    outdir            // string: output directory
+    input             // string: samplesheet path
+    genome            // string: iGenomes key
+    genomes           // map: configured iGenomes references
+    aws_batch         // map: queue and region, only populated for the awsbatch profile
 
     main:
     UTILS_NEXTFLOW_PIPELINE(
-        params.version,
+        version,
         false,
-        params.outdir,
+        outdir,
         workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1
     )
 
@@ -27,18 +37,18 @@ workflow PIPELINE_INITIALISATION {
 """
     UTILS_NFSCHEMA_PLUGIN(
         workflow,
-        params.validate_params,
+        validate_params,
         null,
-        params.help,
-        params.help_full,
-        params.show_hidden || params.show_hidden_params,
+        help,
+        help_full,
+        show_hidden,
         before_text,
         after_text,
         "nextflow run ${workflow.manifest.name} -profile <docker/singularity/apptainer/institute> --input samplesheet.csv --outdir <OUTDIR>",
         null
     )
     UTILS_NFCORE_PIPELINE(nextflow_cli_args)
-    validateInputParameters()
+    validateInputParameters(input, genome, genomes, outdir, aws_batch)
 
     emit:
     dummy_emit = true
@@ -78,18 +88,18 @@ workflow PIPELINE_COMPLETION {
 }
 
 // Keep pipeline-specific checks here; samplesheet content is checked by INPUT_CHECK.
-def validateInputParameters() {
-    if (params.genomes && params.genome && !params.genomes.containsKey(params.genome)) {
-        error("Genome '${params.genome}' not found in the configured genomes. Available keys: ${params.genomes.keySet().join(', ')}")
+def validateInputParameters(input, genome, genomes, outdir, aws_batch) {
+    if (genomes && genome && !genomes.containsKey(genome)) {
+        error("Genome '${genome}' not found in the configured genomes. Available keys: ${genomes.keySet().join(', ')}")
     }
-    if (!params.input) {
+    if (!input) {
         error("Please provide an input samplesheet using --input samplesheet.csv")
     }
     if (workflow.profile.contains('awsbatch')) {
-        if (!params.awsqueue || !params.awsregion) {
+        if (!aws_batch.queue || !aws_batch.region) {
             error('Specify --awsqueue and --awsregion when running on AWS Batch.')
         }
-        if (!params.outdir.startsWith('s3:')) {
+        if (!outdir.startsWith('s3:')) {
             error('Specify an S3 bucket for --outdir when running on AWS Batch.')
         }
     }

@@ -6,7 +6,7 @@
 
 ## Requirements and parameter validation
 
-Use Nextflow 25.10.4 or newer and Java 17 or newer. The pipeline uses the pinned
+Use Nextflow 26.04.0 or newer and Java 17 or newer. The pipeline uses the pinned
 `nf-schema` plugin to validate parameters against JSON Schema draft 2020-12.
 Nextflow downloads the plugin on first use, so prepare its plugin cache before
 running offline.
